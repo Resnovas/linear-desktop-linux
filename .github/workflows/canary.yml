@@ -24,8 +24,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: scripts/build-node-pty.sh
+      - run: scripts/build-peer-signature.sh
       - name: Build the latest Linear (with AppImage)
         run: pnpm build --appimage
+      - name: Linear's local worker connection in the built app
+        run: node test/peer-signature-smoke.mjs dist/linear-*-linux-x64
       - name: Install with get.sh in clean containers
         run: |
           pnpm package-builder

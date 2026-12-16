@@ -118,6 +118,7 @@ Needs Node.js 20.12+ and pnpm.
 ```sh
 pnpm install
 scripts/build-node-pty.sh     # optional: Linear's local terminal (needs a C++ toolchain)
+scripts/build-peer-signature.sh  # optional: Linear's local coding agents (needs a C compiler)
 pnpm build                    # or: pnpm build --appimage, --arch arm64, --help
 ./dist/linear-<version>-linux-x64/install.sh             # per user
 sudo ./dist/linear-<version>-linux-x64/install.sh --system
@@ -133,6 +134,7 @@ sudo ./dist/linear-<version>-linux-x64/install.sh --system
 | Linux modules packed into the app at `/linux` | `src/app/` |
 | Install script, desktop entry, AppImage launcher, link handler | `packaging/` |
 | `node-pty` for Linear's local terminal, compiled for Linux | `scripts/build-node-pty.sh` → `vendor/` |
+| `@linear/desktop-peer-signature` for Linear's local coding agents, our Linux implementation | `src/native/peer-signature/`, `scripts/build-peer-signature.sh` → `vendor/` |
 
 What the patches change on Linux (macOS and Windows code is untouched):
 
@@ -155,6 +157,17 @@ Linear's local terminal needs `node-pty`, which Linear's Windows build doesn't
 include. The release ships it compiled for Linux x64 and arm64
 (`scripts/build-node-pty.sh`; MIT licensed). A build without it hides the
 terminal rather than offering one that can't start.
+
+Linear's local coding agents connect to the local worker through Linear's
+native `@linear/desktop-peer-signature` module, which the Windows build doesn't
+include either. On Linux, Linear trusts the worker only if it runs as the same
+user. `src/native/peer-signature/` is a small Node-API module in C that provides
+the calls Linear makes on Linux: connecting to the worker's Unix socket, reading
+the peer's user and process IDs (`SO_PEERCRED`), and handing the connection to
+Linear's utility process (`SCM_RIGHTS`). It makes no network calls and decides
+nothing itself; Linear rejects any other user or any error. It is built with
+just `cc` and Node's `node_api.h` (`scripts/build-peer-signature.sh`). Without
+it, Linear runs but shows this device as unable to connect.
 
 Not ported: macOS-only features (trackpad haptics, force press, swipe
 navigation, app activation, the `screencapture` screenshot tool, opening

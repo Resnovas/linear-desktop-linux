@@ -1,5 +1,6 @@
 # Publishes the builder that get.sh downloads: this project's code, its npm
-# dependencies and node-pty compiled for Linux (for Linear's local terminal).
+# dependencies, node-pty compiled for Linux (for Linear's local terminal) and
+# the peer-signature module (for Linear's local coding agents).
 # Never Linear's app.
 name: release
 
@@ -24,6 +25,8 @@ jobs:
           node-version: 24
       - run: scripts/build-node-pty.sh
       - run: node test/node-pty-smoke.mjs
+      - run: scripts/build-peer-signature.sh
+      - run: node test/peer-signature-smoke.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: node-pty-${{ matrix.runner }}
@@ -49,6 +52,8 @@ jobs:
           merge-multiple: true
       - name: node-pty for both architectures
         run: test -f vendor/node-pty-linux-x64/build/Release/pty.node && test -f vendor/node-pty-linux-arm64/build/Release/pty.node
+      - name: peer-signature for both architectures
+        run: test -f vendor/peer-signature-linux-x64/build/Release/peer_signature.node && test -f vendor/peer-signature-linux-arm64/build/Release/peer_signature.node
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm package-builder

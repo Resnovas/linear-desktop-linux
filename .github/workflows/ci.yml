@@ -21,5 +21,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: scripts/build-node-pty.sh && node test/node-pty-smoke.mjs
+      - run: scripts/build-peer-signature.sh && node test/peer-signature-smoke.mjs
       - run: shellcheck get.sh packaging/install.sh packaging/appimage/AppRun packaging/linear-links scripts/*.sh test/e2e/*.sh
       - run: pnpm package-builder

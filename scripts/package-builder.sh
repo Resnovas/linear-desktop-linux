@@ -1,7 +1,7 @@
 #!/bin/sh
 # Packs the builder that get.sh downloads: this project's scripts, their
-# production npm dependencies (so users need no npm or pnpm) and node-pty
-# built for Linux, if present. Contains no Linear code. Writes dist/release/{linear-desktop-linux-builder.tar.gz,SHA256SUMS}.
+# production npm dependencies (so users need no npm or pnpm), and node-pty and
+# peer-signature built for Linux, if present. Contains no Linear code. Writes dist/release/{linear-desktop-linux-builder.tar.gz,SHA256SUMS}.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -13,8 +13,8 @@ rm -rf "$out"
 mkdir -p "$stage"
 cp -R "$root/package.json" "$root/pnpm-lock.yaml" "$root/LICENSE" "$root/README.md" \
   "$root/scripts" "$root/src" "$root/packaging" "$stage/"
-# node-pty for Linear's local terminal, if built (scripts/build-node-pty.sh;
-# the release workflow builds it for x64 and arm64).
+# node-pty and peer-signature, if built (scripts/build-node-pty.sh,
+# scripts/build-peer-signature.sh; the release workflow builds both for x64 and arm64).
 [ ! -d "$root/vendor" ] || cp -R "$root/vendor" "$stage/"
 # A flat node_modules (no pnpm symlink store) that works with plain Node.
 (cd "$stage" && pnpm install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted >/dev/null)

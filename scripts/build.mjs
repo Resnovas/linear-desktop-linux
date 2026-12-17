@@ -108,8 +108,24 @@ async function addNodePty({ wanted, arch, dir }) {
   return `node-pty ${version}`;
 }
 
+// Linear's local coding agents connect to the local worker through
+// @linear/desktop-peer-signature, which also checks that the worker runs as the
+// same user. Linear's Windows build doesn't include it. Adds our Linux build
+// (scripts/build-peer-signature.sh) when there is one for the target. Without
+// it Linear still runs, but can't connect to the worker. Returns what it did.
+async function addPeerSignature({ arch, dir }) {
+  const vendored = join(ROOT, 'vendor', `peer-signature-linux-${arch}`);
+  if (!(await stat(vendored).catch(() => null))) {
+    log(`no peer-signature for linux-${arch} (run scripts/build-peer-signature.sh): local agents can't connect`);
+    return 'missing';
+  }
+  await cp(vendored, join(dir, 'node_modules', '@linear', 'desktop-peer-signature'), { recursive: true });
+  return 'bundled';
+}
+
 // Patches Linear's app.asar and adds the Linux modules. Returns the applied
-// patch ids and how the local terminal is handled.
+// patch ids and how the local terminal and the local worker connection are
+// handled.
 async function buildAppAsar({ source, icon, version, arch, dir, output }) {
   extractAll(source, dir);
   const pkgPath = join(dir, 'package.json');
@@ -125,6 +141,9 @@ async function buildAppAsar({ source, icon, version, arch, dir, output }) {
 
   const wantedPty = pkg.optionalDependencies?.['node-pty'];
   const localTerminal = wantedPty ? await addNodePty({ wanted: wantedPty, arch, dir }) : 'not used';
+  const localAgents = pkg.optionalDependencies?.['@linear/desktop-peer-signature']
+    ? await addPeerSignature({ arch, dir })
+    : 'not used';
 
   await cp(join(ROOT, 'src', 'app'), join(dir, 'linux'), { recursive: true, filter: (f) => !f.endsWith('package.json') });
   await cp(icon, join(dir, 'linux', 'icon.png'));
@@ -133,7 +152,7 @@ async function buildAppAsar({ source, icon, version, arch, dir, output }) {
   await writeFile(pkgPath, JSON.stringify({ ...pkg, main: './linux/bootstrap.js', desktopName: `${APP_ID}.desktop` }, null, 2));
   // Native modules go next to the archive (app.asar.unpacked), loaded from disk.
   await createPackageWithOptions(dir, output, { unpack: '*.node' });
-  return { patches: applied, localTerminal };
+  return { patches: applied, localTerminal, localAgents };
 }
 
 // Fuses match Linear's own build (no ELECTRON_RUN_AS_NODE, NODE_OPTIONS or
@@ -206,7 +225,7 @@ async function build(opts) {
       });
       return { icons, ...app };
     };
-    const [electronZip, { icons, patches, localTerminal }] = await allOrFirstError([
+    const [electronZip, { icons, patches, localTerminal, localAgents }] = await allOrFirstError([
       fetchElectron({ version: electronVersion, arch: opts.arch, cacheDir: opts.cache }),
       prepareApp(),
     ]);
@@ -214,7 +233,7 @@ async function build(opts) {
     log('assembling the Linux app');
     await assembleRuntime({ electronZip, appAsar, dir: join(stage, 'app') });
     await writeIntegrationFiles({ icons, dir: stage });
-    const info = { linearVersion: installer.version, electronVersion, arch: opts.arch, patches, localTerminal };
+    const info = { linearVersion: installer.version, electronVersion, arch: opts.arch, patches, localTerminal, localAgents };
     await writeFile(join(stage, 'BUILD-INFO.json'), JSON.stringify(info, null, 2) + '\n');
 
     const stagedAppImage = join(work, `${name}.AppImage`);

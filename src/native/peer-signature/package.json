@@ -1,0 +1,8 @@
+{
+  "name": "@linear/desktop-peer-signature",
+  "version": "1.0.0",
+  "description": "Linux implementation of Linear's socket handoff and peer user checks (linear-desktop-linux)",
+  "license": "MIT",
+  "main": "index.js",
+  "os": ["linux"]
+}
